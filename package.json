@@ -1,0 +1,14 @@
+{
+  "name": "focusgpt",
+  "version": "1.0.0-alpha",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "description": "A tiny pixel buddy and AI-powered focus timer for Chrome.",
+  "engines": {"node": ">=22.9.0"},
+  "scripts": {
+    "start": "node --env-file-if-exists=.env scripts/relay.mjs",
+    "build": "node scripts/build.mjs",
+    "test": "node --test tests/*.test.mjs"
+  }
+}

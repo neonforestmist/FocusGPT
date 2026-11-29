@@ -1,0 +1,16 @@
+.env
+.env.*
+*.env
+*.env.*
+.envrc
+!/.env.example
+*.pem
+*.key
+*.p12
+*.crx
+dist/
+node_modules/
+test-results/
+playwright-report/
+*.log
+.DS_Store

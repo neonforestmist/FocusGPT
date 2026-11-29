@@ -1,0 +1,232 @@
+/* The drawing moves inside a fixed button so grabbing a hopping buddy stays reliable. */
+.scene[data-buddy='pip'] {
+  --idle-pose: pip-watch 6.8s;
+  --irked-pose: pip-flick 5s;
+  --happy-accent: pip-prance;
+  --irked-accent: pip-stamp;
+  --mote-color: #ffe280;
+  --mote-shape: polygon(38% 0,62% 0,62% 31%,100% 40%,100% 60%,62% 67%,62% 100%,38% 100%,38% 66%,0 60%,0 40%,38% 33%);
+}
+.scene[data-buddy='miso'] {
+  --idle-pose: miso-hop 6.3s;
+  --irked-pose: miso-puff 4.5s;
+  --happy-accent: miso-double-hop;
+  --irked-accent: miso-thump;
+  --mote-color: #bdf5cd;
+  --mote-shape: polygon(25% 0,75% 0,75% 20%,100% 20%,100% 75%,75% 75%,75% 100%,25% 100%,25% 80%,0 80%,0 22%,25% 22%);
+}
+.scene[data-buddy='boba'] {
+  --idle-pose: boba-float 4.4s;
+  --irked-pose: boba-rattle 5.4s;
+  --happy-accent: boba-loop;
+  --irked-accent: boba-wobble;
+  --mote-color: #e7cdff;
+  --mote-shape: polygon(50% 0,72% 23%,72% 33%,100% 50%,70% 70%,70% 78%,50% 100%,28% 77%,28% 66%,0 50%,29% 32%,29% 23%);
+}
+.scene[data-buddy] .pet-button img {
+  animation: var(--idle-pose) ease-in-out infinite;
+  transform-origin: center 88%;
+}
+.scene[data-meadow-mood='distracted'] .pet-button img {
+  animation: var(--irked-pose) ease-in-out infinite;
+  filter: drop-shadow(0 0 2px #fff0da) drop-shadow(0 0 4px #ff5548) drop-shadow(0 0 8px #dd3838a8);
+}
+.scene[data-meadow-mood='paused'] .pet-button img {
+  animation: meadow-rest 5.8s ease-in-out infinite;
+}
+.scene[data-buddy] .speech {
+  white-space: normal;
+  width: max-content;
+  max-width: min(206px, 68vw);
+  text-wrap: pretty;
+}
+.scene[data-buddy] .pet-button[data-accent] {
+  --accent-pose: var(--happy-accent);
+}
+.scene[data-buddy] .pet-button[data-accent='distracted'] {
+  --accent-pose: var(--irked-accent);
+  --mote-color: #ff966e;
+  --mote-shape: polygon(38% 0,85% 0,63% 42%,95% 42%,22% 100%,42% 55%,11% 55%);
+}
+.scene[data-buddy] .pet-button[data-accent='uncertain'] {
+  --accent-pose: meadow-peek;
+}
+.scene[data-buddy] .pet-button[data-accent] img {
+  animation: var(--accent-pose) 1s cubic-bezier(.4,0,.35,1);
+}
+.scene[data-buddy] .pet-button:has(.meadow-trick:not([hidden])) img {
+  visibility: hidden;
+}
+.meadow-trick {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-size: 300% 100%;
+  background-repeat: no-repeat;
+  image-rendering: pixelated;
+  transform-origin: center 88%;
+}
+.pet-button .pet-effects {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+}
+.scene[data-buddy] .pet-button[data-accent] .meadow-trick {
+  animation: meadow-strip 1s steps(1, end) both, var(--accent-pose) 1s ease-in-out;
+}
+.meadow-mote {
+  position: absolute;
+  top: var(--origin-y);
+  left: var(--origin-x);
+  width: 8px;
+  height: 8px;
+  pointer-events: none;
+  opacity: 0;
+  background: var(--mote-color);
+  clip-path: var(--mote-shape);
+  animation: meadow-burst 820ms ease-out both;
+}
+.scene[data-buddy] .pet-button[data-dragging] img,
+.scene[data-buddy].diving .pet-button img {
+  animation: none;
+}
+.scene[data-buddy] .pet-button[data-dragging] img {
+  transform-origin: 50% 24%;
+  transform: translate(calc(-7px * var(--carry-sway,0)), calc(-12px + 5px * var(--carry-trail,0)))
+    rotate(calc(17deg * var(--carry-sway,0))) scale(.94,1.07);
+  transition: transform 155ms cubic-bezier(.2,.8,.34,1.12);
+}
+.scene[data-buddy] .pet-button[data-dragging] .pet-shadow {
+  transform: scale(.72);
+  opacity: .26;
+}
+.scene[data-buddy] .pet-button[data-landing] img {
+  animation: meadow-land 420ms ease-out both;
+}
+@keyframes meadow-land {
+  from { transform-origin: 50% 24%; transform: var(--drop-from,translateY(-12px)); }
+  34% { transform-origin: 50% 93%; transform: translateY(1px) scale(1.14,.83); }
+  61% { transform-origin: 50% 93%; transform: translateY(-5px) scale(.97,1.05); }
+  83% { transform-origin: 50% 93%; transform: scale(1.035,.976); }
+  to { transform-origin: 50% 93%; transform: none; }
+}
+.scene[data-buddy='pip'].diving .buddy-actor {
+  animation-name: pip-tuck;
+}
+.scene[data-buddy='miso'].diving .buddy-actor {
+  animation-name: miso-tuck;
+}
+.scene[data-buddy='boba'].diving .buddy-actor {
+  animation-name: boba-tuck;
+}
+
+@keyframes meadow-strip {
+  0%, 90%, 100% { background-position: 0% center; }
+  22%, 68% { background-position: 50% center; }
+  43% { background-position: 100% center; }
+}
+@keyframes meadow-burst {
+  0% { transform: scale(.35); }
+  18%, 50% { opacity: 1; }
+  100% { opacity: 0; transform: translate(var(--travel-x), var(--travel-y)) scale(.5); }
+}
+@keyframes meadow-peek {
+  20% { transform: rotate(-7deg); }
+  55% { transform: translateY(-3px) rotate(5deg); }
+}
+@keyframes meadow-rest {
+  50% { transform: scale(1.025,.965); }
+}
+@keyframes pip-watch {
+  0%, 20%, 39%, 62%, 100% { transform: none; }
+  8%, 72% { transform: scale(1.015,.973); }
+  27% { transform: rotate(-4deg); }
+  34% { transform: rotate(2deg); }
+  84%, 90% { transform: translateY(-2px) rotate(3deg); }
+}
+@keyframes pip-flick {
+  0%, 12%, 32%, 100% { transform: none; }
+  5%, 23% { transform: translateX(-2px) rotate(-4deg); }
+  17% { transform: translateX(3px) rotate(3deg); }
+}
+@keyframes pip-prance {
+  15% { transform: scale(1.07,.88); }
+  34% { transform: translate(-5px,-11px) rotate(-8deg); }
+  55% { transform: translateX(-3px) scale(1.06,.93); }
+  74% { transform: translate(1px,-4px) rotate(3deg); }
+}
+@keyframes pip-stamp {
+  15%, 53% { transform: translate(-2px,-4px) rotate(-5deg); }
+  31%, 69% { transform: translate(1px,1px) scale(1.07,.89); }
+}
+@keyframes miso-hop {
+  0%, 14%, 32%, 59%, 77%, 100% { transform: none; }
+  17%, 64% { transform: scale(1.06,.88); }
+  23% { transform: translate(-3px,-9px) rotate(-2deg); }
+  69% { transform: translate(4px,-7px); }
+  27%, 74% { transform: scale(1.07,.94); }
+}
+@keyframes miso-puff {
+  0%, 14%, 55%, 100% { transform: none; }
+  25%, 43% { transform: scale(1.085,.97); }
+  48% { transform: translateY(1px) scale(1.04,.93); }
+}
+@keyframes miso-double-hop {
+  10%, 49% { transform: scale(1.12,.82); }
+  29% { transform: translate(-4px,-17px) rotate(-5deg); }
+  70% { transform: translate(3px,-11px) rotate(3deg); }
+  85% { transform: scale(1.07,.93); }
+}
+@keyframes miso-thump {
+  15% { transform: scale(1.15,.82); }
+  40% { transform: translateY(-11px) scale(.94,1.1); }
+  55%, 72% { transform: translateY(2px) scale(1.15,.79); }
+}
+@keyframes boba-float {
+  0%, 100% { transform: translate(0,-1px) rotate(-2deg); }
+  35% { transform: translate(-3px,-8px) rotate(-5deg); }
+  72% { transform: translate(2px,-5px) rotate(3deg); }
+}
+@keyframes boba-rattle {
+  0%, 100% { transform: translateY(-3px); }
+  12%, 24% { transform: translate(-3px,-5px) skewX(-4deg); }
+  18%, 30% { transform: translate(3px,-5px) skewX(4deg); }
+  66% { transform: translateY(-8px); }
+}
+@keyframes boba-loop {
+  20% { transform: translate(-6px,-6px) rotate(-9deg); }
+  45% { transform: translate(-1px,-15px) rotate(1deg); }
+  70% { transform: translate(6px,-7px) rotate(9deg); }
+}
+@keyframes boba-wobble {
+  15%, 38% { transform: translate(-5px,-7px) skewX(-8deg); }
+  27%, 51% { transform: translate(5px,-8px) skewX(8deg); }
+  72% { transform: translateY(-3px) scale(1.1,.92); }
+}
+@keyframes pip-tuck {
+  0% { transform: none; }
+  22% { transform: translate(-3%,-4%) scale(1.06,.94); }
+  43% { transform: translate(5%,-12%) rotate(-8deg); }
+  100% { transform: translate(46%,60%) rotate(22deg) scale(.18); opacity: 0; }
+}
+@keyframes miso-tuck {
+  0% { transform: none; }
+  18% { transform: scale(1.1,.83); }
+  42% { transform: translate(5%,-14%) rotate(8deg); }
+  100% { transform: translate(23%,65%) rotate(42deg) scale(.13); opacity: 0; }
+}
+@keyframes boba-tuck {
+  0% { transform: none; }
+  32% { transform: translateY(-10%) scale(1.04,.96); }
+  60% { transform: translateX(7%) rotate(-9deg) scale(.82,1.06); }
+  100% { transform: translate(21%,24%) rotate(16deg) scale(.13); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .scene[data-buddy] .pet-button img, .scene[data-buddy] .buddy-actor {
+    animation: none !important;
+  }
+  .scene[data-buddy] .pet-button[data-dragging] img,
+  .scene[data-buddy] .pet-button[data-dragging] .pet-shadow { transform: none; transition: none; }
+  .meadow-mote, .meadow-trick { display: none !important; }
+}

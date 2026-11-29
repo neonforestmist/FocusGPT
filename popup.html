@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>FocusGPT · Focus desk</title>
+    <link rel="icon" href="assets/icon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="popup.css" />
+    <link rel="stylesheet" href="recap.css" />
+    <link rel="stylesheet" href="meadow-effects.css" />
+    <script src="popup.js" type="module"></script>
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="top-inner">
+        <button class="brand" data-view="desk" aria-label="FocusGPT home">
+          <img src="assets/icon.svg" alt="" />FocusGPT
+        </button>
+        <nav aria-label="Workspace">
+          <button data-view="desk" aria-current="page"><i data-icon="desk"></i>Focus desk</button>
+          <button data-view="history"><i data-icon="history"></i>History</button>
+        </nav>
+        <div class="head-actions">
+          <button
+            class="icon-button popout"
+            id="popout"
+            title="Open desk in a tab"
+            aria-label="Open desk in a tab"
+          >
+            <i data-icon="expand"></i>
+          </button>
+          <button class="settings-pill" id="settings-button" data-view="settings">
+            <i data-icon="settings"></i>Settings
+          </button>
+        </div>
+      </div>
+    </header>
+    <main>
+      <button type="button" class="back-link" id="back" hidden><i data-icon="arrow"></i><span>Focus desk</span></button>
+      <div class="page-heading">
+        <div>
+          <div class="heading-line">
+            <h1 id="page-title" tabindex="-1">Focus desk</h1>
+            <svg class="doodle-stars" viewBox="0 0 65 54" aria-hidden="true">
+              <g stroke="#302a36" stroke-width="2.6" stroke-linejoin="round">
+                <path d="M23 4q1 18 14 22-13 4-16 19Q18 30 6 27q15-6 17-23Z" fill="#ffdc7c" />
+                <path d="M48 4q1 9 10 11-8 3-10 11-2-8-10-10 8-3 10-12Z" fill="#cfc0fa" />
+              </g>
+              <path
+                d="m41 35 5 5m7-8 4 1M5 10 2 7"
+                stroke="#302a36"
+                stroke-width="2.7"
+                stroke-linecap="round"
+              />
+            </svg>
+          </div>
+          <p id="page-subtitle">A little company for your next focus session.</p>
+        </div>
+        <div class="desk-status" id="desk-status">
+          <button class="ai-pill" id="ai-status" data-view="settings" title="AI check-ins">
+            <i data-icon="chip"></i><span id="ai-provider">OpenAI</span><span id="ai-badge" role="status">Checking</span>
+          </button>
+          <span class="session-status" id="session-status"><span></span>Session idle</span>
+        </div>
+      </div>
+      <section id="desk-view" class="desk-grid" aria-label="Focus desk">
+        <section class="buddy-column" aria-label="Buddy controls">
+          <div class="habitat">
+            <div class="windowbar">
+              <span><i data-icon="game"></i>Buddy room</span>
+              <span class="room-stars" aria-hidden="true"><i data-icon="sparkles"></i></span>
+            </div>
+            <div class="scene" id="scene">
+              <div class="pixel-hearts" aria-hidden="true">
+                <i data-icon="heart"></i><i data-icon="heart"></i><i data-icon="heart"></i>
+              </div>
+              <div class="buddy-actor" id="actor">
+                <div class="speech" id="speech">Ready when you are!</div>
+                <button
+                  class="pet-button"
+                  id="pet"
+                  aria-label="Say hello to Pip"
+                  title="Tap to pet. Drag or use the arrow keys to move. Home returns your buddy to the corner."
+                >
+                  <span class="pet-shadow"></span
+                  ><img
+                    id="hero-buddy"
+                    draggable="false"
+                    src="assets/buddies/pip-idle.png"
+                    alt="Pip the tuxedo cat"
+                  />
+                </button>
+              </div>
+              <span class="scene-hud" id="scene-hud" hidden
+                ><i data-icon="clock"></i><span id="scene-time">00:00</span></span
+              >
+              <span class="scene-location"><span aria-hidden="true">✦</span> SUNPATCH MEADOW</span>
+            </div>
+            <div class="habitat-footer">
+              <div class="buddy-identity">
+                <strong id="buddy-name">Pip</strong><span class="mood" id="mood">Happy</span>
+              </div>
+              <button class="tuck" id="tuck"><i data-icon="tuck"></i><span>Tuck away</span></button>
+            </div>
+          </div>
+          <div class="picker-heading">
+            <i data-icon="paw"></i>
+            <h2>Choose your buddy</h2>
+          </div>
+          <div class="buddy-picker" aria-label="Choose your buddy">
+            <button data-skin="pip" aria-pressed="true">
+              <img src="assets/buddies/pip-idle.png" alt="" /><span>Pip</span><i data-icon="check"></i>
+            </button>
+            <button data-skin="miso" aria-pressed="false">
+              <img src="assets/buddies/miso-idle.png" alt="" /><span>Miso</span><i data-icon="check"></i>
+            </button>
+            <button data-skin="boba" aria-pressed="false">
+              <img src="assets/buddies/boba-idle.png" alt="" /><span>Boba</span><i data-icon="check"></i>
+            </button>
+          </div>
+        </section>
+        <div class="control-column">
+          <section class="setup panel">
+            <div class="card-heading">
+              <span class="note-icon"><i data-icon="pencil"></i></span>
+              <h2 id="setup-heading">Session setup</h2>
+            </div>
+            <form id="setup-form">
+              <label for="task">What are you focusing on?</label>
+              <textarea
+                id="task"
+                maxlength="500"
+                required
+                placeholder="e.g. Finishing my homework"
+              ></textarea>
+              <div class="templates" role="group" aria-label="Task templates">
+                <span class="template-label">Try:</span>
+                <button type="button" data-template="homework"><i data-icon="book"></i>Homework</button>
+                <button type="button" data-template="work"><i data-icon="work"></i>Work</button>
+                <button type="button" data-template="creative"><i data-icon="pencil"></i>Creative</button>
+              </div>
+              <label class="lock-option" for="strict-start">
+                <i data-icon="lock"></i>
+                <span><strong>Lock off-task pages</strong><small id="strict-start-help">Your buddy pauses a page when it decides the page is unrelated to your task.</small></span>
+                <input type="checkbox" role="switch" id="strict-start" aria-label="Lock off-task pages" aria-describedby="strict-start-help" />
+              </label>
+              <div id="allowed-start-slot">
+                <div class="allowed-sites" id="allowed-sites">
+                  <label class="lock-option" for="allowed-enabled">
+                    <i data-icon="check"></i>
+                    <span><strong>Whitelisted sites</strong><small id="allowed-help">Skip AI checks and locks on the sites you choose.</small></span>
+                    <input type="checkbox" role="switch" id="allowed-enabled" aria-label="Whitelisted sites" aria-describedby="allowed-help" aria-controls="allowed-editor" />
+                  </label>
+                  <div id="allowed-editor" hidden>
+                    <label for="site-entry">Site name or domain</label>
+                    <div class="site-entry-line">
+                      <input type="text" id="site-entry" placeholder="e.g. discord or docs.google.com" maxlength="2048" autocomplete="off" autocapitalize="none" spellcheck="false" />
+                      <button type="button" class="secondary" id="add-site">Add</button>
+                    </div>
+                    <ul id="site-list" aria-label="Whitelisted sites"></ul>
+                    <p id="site-message" role="status" hidden></p>
+                  </div>
+                </div>
+              </div>
+              <button class="primary start" type="submit">
+                <i data-icon="play"></i>Start session<i class="end-arrow" data-icon="arrow"></i>
+              </button>
+            </form>
+            <div id="active-controls" hidden>
+              <p class="field-label">Current task</p>
+              <p id="active-task"></p>
+              <div class="timer-readout">
+                <span class="field-label">Elapsed time</span><strong id="timer">00:00</strong
+                ><span id="timer-target"></span>
+              </div>
+              <div class="progress-track" id="progress-track"><div id="progress-fill"></div></div>
+              <label class="lock-option" for="strict-live">
+                <i data-icon="lock"></i>
+                <span><strong>Lock off-task pages</strong><small id="strict-live-help">Your buddy pauses a page when it decides the page is unrelated to your task.</small></span>
+                <input type="checkbox" role="switch" id="strict-live" aria-label="Lock off-task pages" aria-describedby="strict-live-help" />
+              </label>
+              <div id="allowed-live-slot"></div>
+              <div class="active-buttons">
+                <button class="primary" id="pause"></button
+                ><button class="secondary stop-button" id="end"><i data-icon="stop"></i>End session</button>
+              </div>
+              <div class="check-row">
+                <span id="check-result" role="status"></span
+                ><button class="text-button" id="check-now">Check now</button>
+              </div>
+            </div>
+          </section>
+
+        </div>
+      </section>
+      <section id="recap-view" class="secondary-view" aria-label="Session recap" hidden>
+        <div id="recap-content"></div>
+        <div class="recap-actions">
+          <button type="button" class="delete-action" id="delete-session"><i data-icon="trash"></i>Delete session</button>
+          <button class="secondary" data-view="history"><i data-icon="history"></i>View history</button
+          ><button class="primary" data-view="desk"><i data-icon="play"></i>New session</button>
+        </div>
+      </section>
+      <section id="history-view" class="secondary-view" hidden>
+        <div class="stats" aria-label="Focus statistics">
+          <div><span>Focused today</span><strong id="stat-time">0 min</strong></div>
+          <div><span>Sessions today</span><strong id="stat-sessions">0</strong></div>
+        </div>
+        <div class="panel history-panel">
+          <div class="history-heading">
+            <h2 id="history-heading" tabindex="-1">Recent sessions</h2>
+            <button type="button" class="delete-action" id="clear-history"><i data-icon="trash"></i>Clear history</button>
+          </div>
+          <div id="history-list"></div>
+        </div>
+      </section>
+      <section id="settings-view" class="secondary-view" hidden>
+        <div class="panel settings-panel">
+          <label class="lock-option sound-option" for="sound-enabled">
+            <i data-icon="volume"></i>
+            <span><strong>Sound effects</strong><small id="sound-help">Play short sounds for buddy interactions and session controls.</small></span>
+            <input type="checkbox" role="switch" id="sound-enabled" aria-label="Sound effects" aria-describedby="sound-help" />
+          </label>
+          <div class="card-heading">
+            <span class="chip-icon"><i data-icon="chip"></i></span>
+            <h2>AI check-ins</h2>
+          </div>
+          <p>Your buddy checks the visible page with your selected provider. Images stay out of session history.</p>
+          <fieldset class="provider-field">
+            <legend>Decision provider</legend>
+            <div class="provider-options">
+              <button data-provider="openai" aria-pressed="true">
+                <strong>OpenAI</strong><small id="openai-key-state">Checking…</small>
+              </button>
+              <button data-provider="google" aria-pressed="false">
+                <strong>Google AI Studio</strong><small id="google-key-state">Checking…</small>
+              </button>
+            </div>
+          </fieldset>
+          <div class="source-info">
+            <strong id="service-name">OpenAI Decisions API</strong>
+            <span id="connection-status" class="signal-badge" aria-live="polite"></span>
+          </div>
+          <form id="key-form">
+            <label for="api-key" id="key-label">Personal API key</label>
+            <div class="key-input-line">
+              <input
+                id="api-key"
+                type="password"
+                autocomplete="off"
+                spellcheck="false"
+                placeholder="Enter your key"
+                maxlength="1000"
+              />
+              <button type="button" class="secondary" id="edit-key" hidden>Replace</button>
+              <button type="submit" class="secondary" id="save-key">Save key</button>
+            </div>
+            <p id="key-detail" class="key-detail"></p>
+            <div class="key-actions">
+              <button type="button" class="secondary" id="test-key" hidden>Test connection</button>
+              <button type="button" class="text-button" id="cancel-key" hidden>Cancel</button>
+              <button type="button" class="text-button" id="clear-key" hidden>Remove saved key</button>
+            </div>
+            <p id="test-result" role="status" hidden></p>
+          </form>
+          <div class="settings-meta">
+            <a
+              id="platform-link"
+              class="external-link"
+              href="https://platform.openai.com/api-keys"
+              target="_blank"
+              rel="noopener noreferrer"
+              >OpenAI Platform<i data-icon="open"></i
+            ></a>
+            <small id="build-version"></small>
+          </div>
+        </div>
+      </section>
+      <dialog id="delete-dialog" aria-labelledby="delete-title" aria-describedby="delete-selection delete-info">
+        <h2 id="delete-title"></h2>
+        <p id="delete-selection" hidden></p>
+        <p id="delete-info"></p>
+        <div class="dialog-actions">
+          <button type="button" class="secondary" id="cancel-delete" autofocus>Cancel</button>
+          <button type="button" class="delete-action danger" id="confirm-delete"><i data-icon="trash"></i><span>Delete session</span></button>
+        </div>
+      </dialog>
+      <p class="feedback" id="feedback" role="status" hidden></p>
+    </main>
+  </body>
+</html>

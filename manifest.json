@@ -1,0 +1,23 @@
+{
+  "manifest_version": 3,
+  "name": "FocusGPT",
+  "version": "1.0",
+  "version_name": "1.0 alpha",
+  "description": "Set a task, start a focus timer, and let a tiny pixel buddy help you get back on track.",
+  "minimum_chrome_version": "120",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAkPAog3a3k30ogHmQuGCVX3JIkmSPe5BD0LqJ1txVrmI/dn79c10spW047mqeeIXkBDMFUssehIkhUrGzVzHbfpVBSnDU+MMxQIfgWvTCULmpzz5ZY68yhOAbigG8Vuq5d2QAEVT/bIRZbwnJN8ntbUQoebfZQU9UIuCFnLofTHnVpTxQUUAfZ1d5o4WsNyVeCaYK7BfUX3QoOisZ8QPVrWnRcGI41BnAhoPNYn4tndB+hXDs+Z7T51olq3XkXX+YLzEjyDwEiTcyJB+fGoamhE2sEnTs088zFbuH9K6l0Ggpp60BZZDhUNZGul9Gc0groYoVS+yfJ9m3D79qKcNWEQIDAQAB",
+  "incognito": "not_allowed",
+  "permissions": ["storage", "alarms", "tabs", "notifications", "scripting", "sidePanel", "offscreen"],
+  "optional_host_permissions": ["<all_urls>"],
+  "host_permissions": ["http://*/*", "https://*/*"],
+  "action": {
+    "default_title": "FocusGPT",
+    "default_popup": "popup.html",
+    "default_icon": {"16":"assets/icon16.png","32":"assets/icon32.png","48":"assets/icon48.png","128":"assets/icon128.png"}
+  },
+  "side_panel": {"default_path": "popup.html"},
+  "icons": {"16":"assets/icon16.png","32":"assets/icon32.png","48":"assets/icon48.png","128":"assets/icon128.png"},
+  "background": {"service_worker":"runtime/background.js","type":"module"},
+  "content_scripts": [{"matches":["http://*/*","https://*/*"],"js":["runtime/petting.js","overlay.js"],"run_at":"document_idle"}],
+  "web_accessible_resources": [{"resources":["assets/buddies/*.png","assets/lock-garden.webp","assets/fonts/pixelify.woff2"],"matches":["http://*/*","https://*/*"]}]
+}

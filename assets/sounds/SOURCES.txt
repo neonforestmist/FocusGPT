@@ -1,0 +1,21 @@
+Kenney — Interface Sounds 1.0 (2020)
+Creative Commons Zero 1.0 Universal, public domain dedication
+
+Publisher and license
+https://kenney.nl/assets/interface-sounds
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Original archive distributed by Kenney
+https://opengameart.org/content/interface-sounds
+https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip
+
+This folder contains seven unmodified Ogg Vorbis files from the archive's
+Audio directory and its original License.txt. FocusGPT sets volume locally.
+
+error_005.ogg         Off-task alarm
+error_003.ogg         Page lock
+confirmation_001.ogg  Start or resume
+minimize_001.ogg      Pause
+confirmation_004.ogg  Session finished
+pluck_002.ogg         Pet
+click_001.ogg         Interface button
