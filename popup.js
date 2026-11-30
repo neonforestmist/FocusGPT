@@ -350,6 +350,7 @@ function siteMessage(text = '', error = false) {
 }
 function paintPreferences() {
   const { allowedSites = [], allowedSitesEnabled = false, soundEnabled = true } = state.settings;
+  $('always-show-buddy').checked = state.settings.alwaysShowBuddy !== false;
   $('sound-enabled').checked = soundEnabled;
   $('allowed-enabled').checked = allowedSitesEnabled;
   $('allowed-editor').hidden = !allowedSitesEnabled;
@@ -425,13 +426,15 @@ $('site-list').addEventListener('click', async event => {
 $('allowed-enabled').addEventListener('change', async event => {
   await updateSites({ allowedSitesEnabled: event.currentTarget.checked });
 });
-$('sound-enabled').addEventListener('change', async event => {
-  const control = event.currentTarget;
-  control.disabled = true;
-  await act('PREFERENCES', { soundEnabled: control.checked });
-  paintPreferences();
-  control.disabled = false;
-});
+for (const [id, key] of [['sound-enabled', 'soundEnabled'], ['always-show-buddy', 'alwaysShowBuddy']]) {
+  $(id).addEventListener('change', async event => {
+    const control = event.currentTarget;
+    control.disabled = true;
+    await act('PREFERENCES', { [key]: control.checked });
+    paintPreferences();
+    control.disabled = false;
+  });
+}
 $('pause').addEventListener('click', () => act(state.session?.status === 'paused' ? 'RESUME' : 'PAUSE'));
 $('end').addEventListener('click', async () => {
   const done = await act('END');

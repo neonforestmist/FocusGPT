@@ -5,7 +5,7 @@ const minute = 60_000;
 export function initialState() {
   return {
     settings: { skin: 'pip', tucked: false, provider: 'openai', position: null,
-      allowedSites: [], allowedSitesEnabled: false, soundEnabled: true },
+      allowedSites: [], allowedSitesEnabled: false, soundEnabled: true, alwaysShowBuddy: true },
     session: null, history: [], days: {}
   };
 }
@@ -193,7 +193,7 @@ export function applyAction(state, action, now = Date.now(), makeId = () => cryp
     case 'PREFERENCES': {
       const changes = {};
       if (action.allowedSites !== undefined) changes.allowedSites = normalizeAllowedSites(action.allowedSites);
-      for (const name of ['allowedSitesEnabled','soundEnabled']) {
+      for (const name of ['allowedSitesEnabled','soundEnabled','alwaysShowBuddy']) {
         if (action[name] === undefined) continue;
         if (typeof action[name] !== 'boolean') throw new Error('Choose an enabled or disabled setting.');
         changes[name] = action[name];
@@ -386,6 +386,7 @@ export function overlayState(state, check = null, lock = null) {
     ? checkLine(skin, check, s.id) : '';
   const locked = Boolean(running && s.strictMode && lock);
   return { status: s?.status ?? 'idle', skin, tucked, position, soundEnabled:state.settings.soundEnabled !== false,
+    alwaysShowBuddy:state.settings.alwaysShowBuddy !== false,
     mood: running && check?.status === 'distracted' ? 'angry' : 'idle',
     reaction, verdict: running && spokenOutcomes.has(check?.status) ? check.status : null, checkAt: check?.at ?? 0, sessionId: s?.id ?? null, locked, lockToken: locked ? lock.token : null };
 }
@@ -404,6 +405,6 @@ export function publicState(state, hasKey, now = Date.now()) {
   // Each completed session credits its ending day, even after its recap ages out.
   const hasHistory = state.history.length > 0 || Object.values(state.days).some(value => value.sessions > 0);
   const { visualChecks, ...settings } = state.settings;
-  return { settings: { allowedSites:[], allowedSitesEnabled:false, soundEnabled:true, ...settings, hasKey }, session, history: state.history, hasHistory,
+  return { settings: { allowedSites:[], allowedSitesEnabled:false, soundEnabled:true, alwaysShowBuddy:true, ...settings, hasKey }, session, history: state.history, hasHistory,
     stats: { todayMs, sessionsToday: days[today]?.sessions ?? 0 } };
 }

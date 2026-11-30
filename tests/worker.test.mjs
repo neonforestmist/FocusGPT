@@ -278,45 +278,70 @@ test('service worker integrates alarms, permissions and concurrent checks with t
     await send('END');
   });
 
-  await t.test('new pages settle for 5–10s, share a 20s automatic cooldown and suppress unchanged text checks', async t => {
+  await t.test('new foreground pages settle in 2–5s, cancelling rapid switches and reusing recent results for the same page', async t => {
     t.mock.timers.enable({apis:['Date','setTimeout'],now:Date.now()});
+    let random = 0;
+    t.mock.method(Math,'random',()=>random);
     let wake;
-    respond = async () => { wake?.(); return replyWith('focused'); };
+    const seen = [];
+    respond = async () => {seen.push(sent.input[0].content[0].data.hostname);wake?.();return replyWith('focused');};
+    const first = {...currentTab,url:'https://first.example/lesson',title:'Lesson'};
+    const second = {...currentTab,id:17,url:'https://second.example/worksheet',title:'Worksheet'};
+    const fleeting = {...currentTab,id:18,url:'https://fleeting.example/chat',title:'Chat'};
+    const activate = async tab => {
+      Object.assign(currentTab,tab);
+      chrome.tabs.onActivated.emit({tabId:tab.id});
+      await send('STATE');
+    };
+    const advanceToRequest = async ms => {
+      const started=new Promise(resolve=>{wake=resolve;});
+      t.mock.timers.tick(ms);
+      await started;
+      await new Promise(resolve=>setImmediate(resolve));
+      await send('STATE');
+    };
     const before = responses;
-    currentTab.url = 'https://first.example/lesson';
-    currentTab.title = 'School lesson';
+    Object.assign(currentTab,first);
     await send('START',{task:'Study',durationMinutes:0});
-    await send('STATE');
-    let request = new Promise(resolve => { wake=resolve; });
-    t.mock.timers.tick(4900);
+    t.mock.timers.tick(1999);
     await send('STATE');
     assert.equal(responses,before);
-    t.mock.timers.tick(5200);
-    await request;
-    await new Promise(resolve=>setImmediate(resolve));
-    assert.equal((await send('STATE')).state.session.lastCheck.trigger,'navigation');
-    assert.equal(responses,before+1);
-    currentTab.url='https://second.example/worksheet';
-    currentTab.title='Worksheet';
-    chrome.tabs.onUpdated.emit(currentTab.id,{url:currentTab.url,title:currentTab.title},currentTab);
+    await advanceToRequest(1);
+    random = 0.999999;
+    await activate(fleeting);
+    t.mock.timers.tick(1000);
+    await activate(second);
+    t.mock.timers.tick(1999);
     await send('STATE');
-    request = new Promise(resolve => { wake=resolve; });
-    t.mock.timers.tick(12000);
+    // A long-period alarm must not preempt the settling delay or suppress this new page.
+    chrome.alarms.onAlarm.emit({name:'focusgpt-check'});
     await send('STATE');
-    assert.equal(responses,before+1);
-    t.mock.timers.tick(8100);
-    await request;
-    await new Promise(resolve=>setImmediate(resolve));
+    t.mock.timers.tick(2800);
+    await send('STATE');
+    assert.deepEqual(seen,['first.example']);
+    await advanceToRequest(1);
+    assert.deepEqual(seen,['first.example','second.example']);
     const lastCheck = (await send('STATE')).state.session.lastCheck;
     assert.equal(lastCheck.trigger,'navigation');
     assert.equal(lastCheck.input,'text');
+    random = 0;
+    await activate(first);
+    t.mock.timers.tick(2000);
+    await send('STATE');
+    assert.deepEqual(seen,['first.example','second.example']);
+    // A real navigation in the same tab is fresh, even when its domain or title is unchanged.
+    currentTab.url='https://first.example/chapter-two';
+    chrome.tabs.onUpdated.emit(first.id,{url:currentTab.url},currentTab);
+    await send('STATE');
+    await advanceToRequest(2000);
+    assert.deepEqual(seen,['first.example','second.example','first.example']);
     t.mock.timers.tick(65_000);
     chrome.alarms.onAlarm.emit({name:'focusgpt-check'});
     await send('STATE');
-    assert.equal(responses,before+2);
+    assert.equal(responses,before+3);
     const manual=await send('CHECK_NOW');
     assert.equal(manual.state.session.lastCheck.trigger,'manual');
-    assert.equal(responses,before+3);
+    assert.equal(responses,before+4);
     await send('END');
   });
   await t.test('overlay reactions stay on the checked page and retain their timestamp on return', async () => {
@@ -517,8 +542,56 @@ test('service worker integrates alarms, permissions and concurrent checks with t
     assert.equal((await send('SFX',{cue:'pet'},sender)).ok,false);
     active=true;
     await send('PAUSE');
+    assert.equal((await send('SFX',{cue:'pet'},sender)).ok,true);
+    await send('PREFERENCES',{alwaysShowBuddy:false});
     assert.equal((await send('SFX',{cue:'pet'},sender)).ok,false);
     await send('END');
+  });
+
+  await t.test('always-on idle and paused buddies receive display settings without recording navigation, sampling, or locking pages', async t => {
+    const queries=t.mock.method(chrome.tabs,'query');
+    const sender={id:'focus',frameId:0,documentId:activeDocument,url:currentTab.url,tab:{...currentTab}};
+    await send('PREFERENCES',{alwaysShowBuddy:true});
+    const beforeResponses=responses, beforeCapture=captures;
+    async function browseWithoutChecks() {
+      const beforeQueries=queries.mock.callCount();
+      const before=structuredClone(storage.focusState);
+      chrome.tabs.onActivated.emit({tabId:currentTab.id});
+      chrome.tabs.onUpdated.emit(currentTab.id,{url:currentTab.url},currentTab);
+      chrome.windows.onFocusChanged.emit(1);
+      onAlarm.emit({name:'focusgpt-check'});
+      await send('STATE');
+      const overlay=(await send('OVERLAY_STATE',{},sender)).state;
+      assert.equal(queries.mock.callCount(),beforeQueries,'idle/paused navigation and overlay initialization do not query browsing data');
+      assert.deepEqual(storage.focusState,before);
+      assert.equal(overlay.alwaysShowBuddy,true);
+      assert.equal(overlay.reaction,'');
+      assert.equal(overlay.verdict,null);
+      assert.equal(overlay.locked,false);
+      assert.equal(overlay.checkAt,0);
+      return overlay;
+    }
+    assert.equal((await browseWithoutChecks()).status,'idle');
+    assert.equal((await send('PREFERENCES',{alwaysShowBuddy:false},sender)).ok,false);
+    const off=(await send('PREFERENCES',{alwaysShowBuddy:false})).state;
+    assert.equal(off.settings.alwaysShowBuddy,false);
+    assert.equal(deliveries.at(-1).state.alwaysShowBuddy,false);
+    assert.equal((await send('SFX',{cue:'pet'},sender)).ok,false);
+    await send('START',{task:'Session only',strictMode:true});
+    assert.equal((await send('OVERLAY_STATE',{},sender)).state.status,'running');
+    assert.equal((await send('SFX',{cue:'pet'},sender)).ok,true);
+    await send('PAUSE');
+    assert.equal((await send('SFX',{cue:'pet'},sender)).ok,false);
+    await send('PREFERENCES',{alwaysShowBuddy:true});
+    assert.equal((await browseWithoutChecks()).status,'paused');
+    assert.equal(alarms.size,0);
+    assert.equal(responses,beforeResponses);
+    assert.equal(captures,beforeCapture);
+    await send('END');
+    assert.equal((await send('OVERLAY_STATE',{},sender)).state.status,'idle');
+    delete storage.focusState.settings.alwaysShowBuddy;
+    assert.equal((await send('OVERLAY_STATE',{},sender)).state.alwaysShowBuddy,true);
+    assert.equal((await send('STATE')).state.settings.alwaysShowBuddy,true);
   });
 
 });

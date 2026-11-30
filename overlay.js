@@ -23,6 +23,7 @@
     boba: { idle: ['figure-eight', 'look', 'shimmer'], focused: 'sky-loop', distracted: 'shiver' }
   };
   const size = 98;
+  const pocketSize = 44;
   const edge = 24;
   const styles = new CSSStyleSheet();
   styles.replaceSync(`
@@ -42,7 +43,7 @@
       align-items: center; justify-content: flex-end; flex-direction: column; gap: 0; padding: 0 0 19px;
       background: transparent; border: 0; pointer-events: auto; touch-action: none;
       cursor: grab; user-select: none; outline-offset: -5px; border-radius: 16px; }
-    .stage.dragging .buddy { cursor: grabbing; }
+    .stage.dragging .buddy, .stage.dragging .show-tab { cursor: grabbing; }
     .nameplate { position: absolute; left: 50%; bottom: 2px; width: max-content; display: flex;
       transform: translateX(-50%); pointer-events: none; }
     .tuck-glove { position: absolute; top: 50%; left: calc(100% + 2px); transform: translateY(-50%);
@@ -70,9 +71,9 @@
       min-height: 19px; white-space: nowrap; border: 1.5px solid var(--ink); border-radius: 8px; background: var(--paper);
       box-shadow: 1px 2px 0 var(--ink); padding: 0 7px; }
     .tag { pointer-events: none; font-size: 10px; }
-    .show-tab { position: absolute; right: 5px; bottom: 1px; width: 28px; height: 28px; background: #ede7ff;
-      padding: 3px; pointer-events: auto; }
-    .show-tab svg { width: 13px; height: 13px; }
+    .show-tab { position: absolute; right: 0; bottom: 0; width: ${pocketSize}px; height: ${pocketSize}px; background: #ede7ff;
+      padding: 7px; pointer-events: auto; touch-action: none; user-select: none; cursor: grab; }
+    .show-tab svg { width: 25px; height: 25px; pointer-events: none; }
     .show-tab:hover { background: #dfd4fd; }
     .stage[data-angry=true] { --accent: #ffb9a9; }
     .stage[data-angry=true] .tag, .stage[data-angry=true] .show-tab { background: #ffe1cf; }
@@ -227,13 +228,18 @@
   }
 
   function bounds() {
-    const freeX = Math.max(0, (viewport?.width ?? innerWidth) - size);
-    const freeY = Math.max(0, (viewport?.height ?? innerHeight) - 100);
+    // The pocket sits at the host's bottom right. Clamp the visible control
+    // to the page margins so it can still reach every edge when tucked.
+    const tucked = stage?.dataset.phase === 'tucked';
+    const width = tucked ? pocketSize : size;
+    const height = tucked ? pocketSize : 100;
+    const freeX = Math.max(0, (viewport?.width ?? innerWidth) - width);
+    const freeY = Math.max(0, (viewport?.height ?? innerHeight) - height);
     const insetX = Math.min(edge, freeX / 2);
     const insetY = Math.min(edge, freeY / 2);
     return {
-      left: (viewport?.offsetLeft ?? 0) + insetX,
-      top: (viewport?.offsetTop ?? 0) + insetY,
+      left: (viewport?.offsetLeft ?? 0) + insetX - (size - width),
+      top: (viewport?.offsetTop ?? 0) + insetY - (100 - height),
       x: freeX - 2 * insetX, y: freeY - 2 * insetY
     };
   }
@@ -384,6 +390,7 @@
   }
 
   function showTucked(next, animate) {
+    const transition = animate && !reduceMotion.matches;
     clearTimeout(phaseTimer);
     clearPet();
     releaseCarry(false);
@@ -392,7 +399,7 @@
     const focused = [showTab, buddy, tuckGlove].includes(shadow.activeElement);
     delete stage.dataset.action;
     bubble.hidden = true;
-    if (next && animate && !reduceMotion.matches) {
+    if (next && transition) {
       stage.dataset.phase = 'diving';
       showPose();
       sparkleBurst();
@@ -400,15 +407,17 @@
         buddy.hidden = true;
         showTab.hidden = false;
         stage.dataset.phase = 'tucked';
+        place();
         if (focused) restoreFocus(showTab);
       }, 550);
     } else {
       buddy.hidden = next;
       showTab.hidden = !next;
-      stage.dataset.phase = next ? 'tucked' : animate ? 'emerging' : 'visible';
+      stage.dataset.phase = next ? 'tucked' : transition ? 'emerging' : 'visible';
+      place();
       showPose();
       if (focused) restoreFocus(next ? showTab : buddy);
-      if (!next && animate) {
+      if (!next && transition) {
         sparkleBurst();
         phaseTimer = setTimeout(() => { stage.dataset.phase = 'visible'; }, 470);
       }
@@ -424,22 +433,25 @@
   }
 
   function startDrag(event) {
-    if (event.button !== 0 || !event.isPrimary || session.tucked || session.locked) return;
+    const control = event.currentTarget;
+    if (event.button !== 0 || !event.isPrimary || drag || !session || session.locked || (control === showTab) !== Boolean(session.tucked)) return;
     delete stage.dataset.landing;
-    drag = { id: event.pointerId, x: event.clientX, y: event.clientY, left, top, moved: false,
-      sampleX: event.clientX, sampleY: event.clientY, sampleAt: event.timeStamp, hold: setTimeout(pickUp,140) };
+    drag = { id: event.pointerId, control, x: event.clientX, y: event.clientY, left, top, moved: false,
+      sampleX: event.clientX, sampleY: event.clientY, sampleAt: event.timeStamp };
+    if (control === buddy) drag.hold = setTimeout(pickUp,140);
     suppressClick = false;
-    buddy.setPointerCapture(event.pointerId);
+    control.setPointerCapture(event.pointerId);
   }
 
   function pickUp() {
     if (!drag || stage.classList.contains('dragging')) return;
     suppressClick = true;
     clearTimeout(drag.hold);
+    stage.classList.add('dragging');
+    if (drag.control === showTab) return;
     clearPet();
     clearTrick();
     delete stage.dataset.action;
-    stage.classList.add('dragging');
     spark(24,39);
     spark(71,48);
   }
@@ -451,6 +463,8 @@
     if (!drag.moved && Math.hypot(dx, dy) < 5) return;
     if (!drag.moved) pickUp();
     drag.moved = true;
+    move(drag.left + dx, drag.top + dy);
+    if (drag.control === showTab) return;
     if (!reduceMotion.matches) {
       const dt = clamp(event.timeStamp - drag.sampleAt, 12, 90);
       stage.style.setProperty('--carry-sway', clamp((event.clientX - drag.sampleX) / dt,-1.6,1.6));
@@ -461,7 +475,6 @@
     drag.sampleX = event.clientX;
     drag.sampleY = event.clientY;
     drag.sampleAt = event.timeStamp;
-    move(drag.left + dx, drag.top + dy);
     if (performance.now() - lastSpark > 65) {
       spark(30 + Math.random() * 28, 44 + Math.random() * 16);
       lastSpark = performance.now();
@@ -477,15 +490,15 @@
     if (!drag) return;
     clearTimeout(drag.hold);
     clearTimeout(drag.still);
-    if (land && !reduceMotion.matches) {
+    const { control, id } = drag;
+    if (control === buddy && land && !reduceMotion.matches) {
       stage.style.setProperty('--drop-from', getComputedStyle(motion).transform);
       stage.dataset.landing = '';
     }
-    const pointer = drag.id;
     drag = null;
     stage.classList.remove('dragging');
     restSwing();
-    if (buddy.hasPointerCapture(pointer)) buddy.releasePointerCapture(pointer);
+    if (control.hasPointerCapture(id)) control.releasePointerCapture(id);
   }
 
   function finishDrag(event) {
@@ -671,19 +684,23 @@
       if (event.animationName === 'carry-land') delete stage.dataset.landing;
       else delete stage.dataset.action;
     });
-    buddy.addEventListener('pointerdown', startDrag);
-    buddy.addEventListener('pointermove', updateDrag);
-    buddy.addEventListener('pointerup', finishDrag);
-    buddy.addEventListener('pointercancel', finishDrag);
-    buddy.addEventListener('lostpointercapture', finishDrag);
-    buddy.addEventListener('keydown', onKeys);
-    buddy.addEventListener('click', event => {
-      if (suppressClick && event.detail) { suppressClick = false; return; }
-      petBuddy(event.isTrusted);
-    });
+    for (const control of [buddy, showTab]) {
+      control.addEventListener('pointerdown', startDrag);
+      control.addEventListener('pointermove', updateDrag);
+      control.addEventListener('pointerup', finishDrag);
+      control.addEventListener('pointercancel', finishDrag);
+      control.addEventListener('lostpointercapture', finishDrag);
+      control.addEventListener('keydown', onKeys);
+      control.addEventListener('click', event => {
+        const carried = suppressClick && event.detail > 0;
+        suppressClick = false;
+        if (carried) return;
+        if (control === showTab) setTucked(false);
+        else petBuddy(event.isTrusted);
+      });
+    }
     tuckGlove.addEventListener('click', () => setTucked(true));
     tuckGlove.addEventListener('keydown', onKeys);
-    showTab.addEventListener('click', () => setTucked(false));
     document.documentElement.append(host);
     pageChanges.observe(document.documentElement, { childList: true });
     window.addEventListener('resize', onResize);
@@ -732,7 +749,7 @@
   }
 
   function render(state) {
-    if (!state || state.status !== 'running') {
+    if (!state || (state.status !== 'running' && state.alwaysShowBuddy === false)) {
       remove();
       return;
     }
@@ -756,7 +773,8 @@
     tuckGlove.setAttribute('aria-label', `Tuck ${name} away`);
     tuckGlove.title = `Tuck ${name} away`;
     showTab.setAttribute('aria-label', `Show ${name}`);
-    showTab.title = `Show ${name}`;
+    showTab.setAttribute('aria-description', 'Drag or use arrow keys to move the pocket. Home returns it to the corner.');
+    showTab.title = `Show ${name} · drag to move`;
     stage.dataset.angry = String(state.mood === 'angry');
     if (!previous || previous.tucked !== session.tucked) showTucked(session.tucked, Boolean(previous));
     else showPose();

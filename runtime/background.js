@@ -272,6 +272,7 @@ async function releaseLocks() {
 }
 
 function invalidateDocument(tabId) {
+  if (tracking === false) return;
   navigationEpoch.set(tabId, (navigationEpoch.get(tabId) ?? 0) + 1);
   void serialized(async () => {
     await trustedStorage;
@@ -310,10 +311,10 @@ function scheduleSettledPage(session, tab) {
   clearScheduledCheck();
   const target = { sessionId: session.id, tabId: tab.id, url: tab.url, title: tab.title };
   scheduledPage = target;
-  const jitter = 5000 + Math.floor(Math.random() * 5001);
-  const nextAllowed = memo.sessionId === session.id ? memo.lastAttempt + autoCooldown : 0;
-  // These short timers fit inside an event's worker lifetime. The persistent >=35s alarm is the recovery path.
-  const delay = Math.max(jitter, nextAllowed - Date.now());
+  // Wait until the user settles on this page. A recent check on another tab
+  // must not delay it. The persistent periodic alarm survives worker suspension.
+  // Reserve a little of the five-second window for Chrome's asynchronous tab lookup.
+  const delay = 2000 + Math.floor(Math.random() * 2801);
   settleTimer = setTimeout(() => {
     if (scheduledPage !== target) return;
     scheduledPage = null;
@@ -434,11 +435,14 @@ async function checkNow(manual, action = {}, documentId) {
     const fingerprint = await pageFingerprint(s.id, tab);
     const trigger = manual ? 'manual' : action.target ? 'navigation' : 'periodic';
     if (!manual && memo.sessionId === s.id) {
-      const duplicate = memo.success === fingerprint && (trigger === 'navigation' || !await chrome.permissions.contains(visualPermission));
-      if (duplicate) return {};
-      if (Date.now() < memo.lastAttempt + autoCooldown) {
-        scheduleSettledPage(s, tab);
-        return {};
+      const now = Date.now();
+      if (trigger === 'navigation') {
+        const recent = checkedPages.sessionId === s.id && checkedPages.entries.find(item => item.fingerprint === fingerprint);
+        if (recent && recent.at > (memo.cacheResetAt ?? 0) && now - recent.at < autoCooldown) return {};
+      } else {
+        if (scheduledPage && samePage(scheduledPage, tab)) return {};
+        if (now < memo.lastAttempt + autoCooldown) return {};
+        if (memo.success === fingerprint && !await chrome.permissions.contains(visualPermission)) return {};
       }
     }
     const windowId = manual ? tab.windowId ?? action.windowId : undefined;
@@ -454,7 +458,7 @@ async function checkNow(manual, action = {}, documentId) {
     clearScheduledCheck();
     const sampleTime = Date.now();
     evidence.sessionContext = decisionContext(s, sampleTime);
-    memo = { sessionId:s.id, lastAttempt:sampleTime, success:memo.sessionId === s.id ? memo.success ?? null : null };
+    memo = { ...memo, sessionId:s.id, lastAttempt:sampleTime, success:memo.sessionId === s.id ? memo.success ?? null : null };
     await chrome.storage.session.set({ focusCheckMemo: memo });
     observeSite(s, observedPage(tab, data.state.settings), sampleTime);
     checkpointSite(s, sampleTime);
@@ -579,6 +583,7 @@ async function updateAllowances(data, now) {
   for (const id of allowedIds) delete strictPages.locks[id];
   checkedPages.entries = checkedPages.entries.filter(item => !allowedIds.has(item.tabId));
   memo.success = null; // Removing a domain from the list must allow a fresh automatic decision.
+  memo.cacheResetAt = now;
   await chrome.storage.session.set({focusPageChecks:checkedPages,focusStrictPages:strictPages,focusCheckMemo:memo});
   const page = session.status === 'running' ? await trackingPage() : null;
   if (session.status === 'running') observeSite(session, observedPage(page,settings), now);
@@ -612,7 +617,8 @@ async function handle(action, overlay, documentId, senderTab, senderUrl) {
       if (!['pet','button'].includes(action.cue)) throw new Error('Unknown sound.');
       if (overlay) {
         const active = await activePage();
-        if (action.cue !== 'pet' || data.state.session?.status !== 'running' || active?.id !== senderTab?.id ||
+        const buddyAvailable = data.state.session?.status === 'running' || data.state.settings.alwaysShowBuddy !== false;
+        if (action.cue !== 'pet' || !buddyAvailable || active?.id !== senderTab?.id ||
             pageIssue(active) || !sameOrigin(active,senderUrl) || !documentId || await getDocument(active) !== documentId) {
           throw new Error('Sound is unavailable on this page.');
         }
@@ -637,7 +643,7 @@ async function handle(action, overlay, documentId, senderTab, senderUrl) {
       if (clockActions.has(type) || type === 'SETTINGS' || strictChanged) {
         clearScheduledCheck();
         if (memo.sessionId) {
-          memo = type === 'END' || type === 'START' ? {} : { ...memo, success:null };
+          memo = type === 'END' || type === 'START' ? {} : { ...memo, success:null, cacheResetAt:now };
           await chrome.storage.session.set({ focusCheckMemo: memo });
         }
       }
@@ -660,6 +666,7 @@ async function handle(action, overlay, documentId, senderTab, senderUrl) {
       }
     }
     if (overlay || type === 'OVERLAY_STATE') {
+      if (data.state.session?.status !== 'running') return {ok:true, state:overlayState(data.state)};
       const tab = senderTab && await chrome.tabs.get(senderTab.id).catch(() => null);
       const matches = tab?.url === senderUrl || (sameOrigin(tab, senderUrl) && documentId && await getDocument(tab) === documentId);
       const state = await overlayForTab(data.state, matches ? tab : null, documentId);

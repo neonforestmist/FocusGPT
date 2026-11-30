@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "FocusGPT",
   "version": "1.0",
-  "version_name": "1.0 alpha",
+  "version_name": "1.0",
   "description": "Set a task, start a focus timer, and let a tiny pixel buddy help you get back on track.",
   "minimum_chrome_version": "120",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAkPAog3a3k30ogHmQuGCVX3JIkmSPe5BD0LqJ1txVrmI/dn79c10spW047mqeeIXkBDMFUssehIkhUrGzVzHbfpVBSnDU+MMxQIfgWvTCULmpzz5ZY68yhOAbigG8Vuq5d2QAEVT/bIRZbwnJN8ntbUQoebfZQU9UIuCFnLofTHnVpTxQUUAfZ1d5o4WsNyVeCaYK7BfUX3QoOisZ8QPVrWnRcGI41BnAhoPNYn4tndB+hXDs+Z7T51olq3XkXX+YLzEjyDwEiTcyJB+fGoamhE2sEnTs088zFbuH9K6l0Ggpp60BZZDhUNZGul9Gc0groYoVS+yfJ9m3D79qKcNWEQIDAQAB",

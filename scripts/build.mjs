@@ -7,8 +7,8 @@ const dest = path.join(root, 'dist');
 const out = path.join(dest, 'FocusGPT');
 const manifest = JSON.parse(await readFile(path.join(root, 'manifest.json'), 'utf8'));
 const pkg = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8'));
-if (manifest.version !== '1.0' || !/^1\.0\.0(?:-|$)/.test(pkg.version)) {
-  throw new Error('FocusGPT development builds stay on version 1.0.');
+if (manifest.version !== '1.0' || manifest.version_name !== '1.0' || pkg.version !== '1.0.0') {
+  throw new Error('The Chrome release and package version must both identify FocusGPT 1.0.');
 }
 await mkdir(dest, { recursive: true });
 const stage = await mkdtemp(path.join(dest, '.focusgpt-build-'));

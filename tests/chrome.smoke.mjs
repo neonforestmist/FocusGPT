@@ -1,6 +1,6 @@
-// Run against the key-free build in Chrome for Testing with an isolated profile.
+// Load this checkout directly in Chrome for Testing with an isolated profile.
 // npm install --no-save --package-lock=false playwright-core
-// npm run build && CHROME_PATH=/path/to/chrome node tests/chrome.smoke.mjs
+// CHROME_PATH=/path/to/chrome node tests/chrome.smoke.mjs
 import assert from 'node:assert/strict';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -11,7 +11,7 @@ import { setTimeout as wait } from 'node:timers/promises';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PLAYWRIGHT_PATH || 'playwright-core');
-const extension = process.env.FOCUSGPT_BUILD || fileURLToPath(new URL('../dist/FocusGPT', import.meta.url));
+const extension = process.env.FOCUSGPT_BUILD || fileURLToPath(new URL('../', import.meta.url));
 const profile = await mkdtemp(path.join(tmpdir(), 'focusgpt-smoke-'));
 let browser;
 
@@ -86,6 +86,7 @@ async function lookAtBuddy(devtools) {
             guard: guard.src, guardMotion: getComputedStyle(guard).animationName, ready: guard.naturalWidth > 0 && garden.naturalWidth > 0,
             focus: this.activeElement?.className, close: point(modal.querySelector('.leave-tab')), bypass: point(modal.querySelector('.bypass')) },
           loaded: sprite.complete && sprite.naturalWidth > 0, label: showTab.getAttribute('aria-label'), tabText: showTab.textContent.trim(),
+          hitWidth:rect.width, hitHeight:rect.height,
           rightMargin: visualViewport.width - hostRect.right, bottomMargin: visualViewport.height - hostRect.bottom,
           reaction: this.querySelector('.bubble').textContent, bubbleVisible: !this.querySelector('.bubble').hidden, x: rect.x + rect.width/2, y: rect.y + rect.height/2 };
       }` });
@@ -162,7 +163,10 @@ function workspaceLayout() {
     if (text) range.selectNodeContents(text);
     return { left: rect.left, right: rect.right, cy: rect.y + rect.height / 2, lines: text ? range.getClientRects().length : 1 };
   });
+  const roomLabel = document.querySelector('.windowbar > span').getBoundingClientRect();
+  const presence = document.querySelector('.buddy-presence').getBoundingClientRect();
   return { width: innerWidth, height: innerHeight, screenHeight: screen.availHeight,
+    presenceFits: presence.height >= 24 && presence.left >= roomLabel.right && presence.right <= innerWidth,
     contentWidth: document.documentElement.scrollWidth, main: bounds('main'),
     cards: bounds('.habitat, .setup, .history-panel'), stats: bounds('#history-view .stats > div'),
     nav, icons: visible('nav svg').length, slack: Math.max(0, innerHeight - active.bottom) };
@@ -180,6 +184,7 @@ function assertNavigation(layout) {
 }
 
 function assertHistoryWidth(desk, history) {
+  assert.ok(desk.presenceFits, 'The presence switch should fit on the Buddy room title row');
   assert.equal(history.width, desk.width);
   assert.deepEqual(history.main, desk.main);
   assert.deepEqual(history.stats, desk.cards, 'The stats row should align with the desk cards');
@@ -332,11 +337,20 @@ async function checkNewTabPanel({ browser, worker, popup, cmd }) {
     const panel = chrome.extension.getViews().find(view => !otherViews.has(view));
     const image = panel?.document.querySelector('#hero-buddy');
     if (!image) return null;
+    const control = panel.document.querySelector('#always-show-buddy');
+    const capsule = control.parentElement.getBoundingClientRect();
+    const title = panel.document.querySelector('.windowbar > span').getBoundingClientRect();
     return {loaded:image.naturalWidth > 0 && image.getClientRects().length > 0, image:image.src,
+      presence:control.checked, switchFits:capsule.height >= 24 && capsule.left >= title.right && capsule.right <= panel.innerWidth,
       running:!panel.document.querySelector('#active-controls').hidden, setup:!panel.document.querySelector('#setup-form').hidden};
   });
   await until(async () => {const panel = await panelState();return panel?.running && panel.loaded;},
     'The side panel should display the active session and a loaded buddy beside New Tab');
+  assert.ok((await panelState()).switchFits, 'The presence capsule fits the native side panel');
+  await cmd('PREFERENCES',{alwaysShowBuddy:true});
+  await until(async () => (await panelState())?.presence, 'The panel reflects the active visibility preference');
+  await cmd('PREFERENCES',{alwaysShowBuddy:false});
+  await until(async () => (await panelState())?.presence === false, 'The panel reflects a preference changed from the desk');
   await cmd('SKIN', {skin:'miso'});
   await until(async () => (await panelState())?.image.endsWith('/miso-idle.png'), 'The panel should follow the selected companion');
   const calls = await worker.evaluate(() => fixture.inputs.length);
@@ -391,6 +405,41 @@ async function checkWhitelist({ worker, popup, tab, cmd }) {
   await popup.getByRole('button', {name:'Remove library.focusgpt.test'}).click();
   await popup.locator('#allowed-enabled').uncheck();
   await until(async () => !(await cmd('STATE')).settings.allowedSitesEnabled, 'Cleanup should disable the test allowlist');
+}
+
+async function checkSwitchedTab({browser, worker, tab, cmd}) {
+  await tab.goto('https://notes.focusgpt.test/switch-origin');
+  const research = await browser.newPage();
+  await research.goto('https://library.focusgpt.test/switch-trial');
+  await research.waitForLoadState();
+  await tab.bringToFront();
+  await cmd('START', {task:'Reading geometry references'});
+  await worker.evaluate(() => { fixture.outcome = 'focused'; });
+  await cmd('CHECK_NOW');
+  const state = await cmd('STATE');
+  assert.equal(state.session.lastCheck.status, 'focused');
+  assert.equal(await worker.evaluate(() => fixture.inputs.at(-1).hostname), 'notes.focusgpt.test');
+  const before = await worker.evaluate(() => fixture.inputs.length);
+  const switchedAt = Date.now();
+  await research.bringToFront();
+  const call = await until(() => worker.evaluate(before => {
+    const index = fixture.inputs.findIndex((input, n) => n >= before && input.hostname === 'library.focusgpt.test');
+    return index < 0 ? null : fixture.inputTimes[index];
+  }, before), 'An already-loaded tab should receive its own decision soon after activation', 8500);
+  const delay = call - switchedAt;
+  assert.ok(delay >= 1800 && delay < 8000, 'Switch check started in ' + delay + 'ms');
+  await until(async () => (await cmd('STATE')).session.sites.some(site =>
+    site.hostname === 'library.focusgpt.test' && site.decisions.focused > 0),
+    'The tab switch verdict should be recorded before testing a rapid return');
+  await tab.bringToFront();
+  await research.bringToFront();
+  await wait(5500);
+  assert.equal(await worker.evaluate(start => fixture.inputs.slice(start).length, before),1,
+    'Returning to the same recently checked page should reuse its verdict');
+  await cmd('END');
+  await research.close();
+  await tab.bringToFront();
+  console.log('Chrome started an automatic check ' + (delay / 1000).toFixed(2) + 's after switching tabs and reused the verdict on a rapid return.');
 }
 
 async function checkLockFlow({ browser, worker, popup, tab, devtools, cmd }) {
@@ -520,7 +569,7 @@ try {
   await worker.evaluate(() => {
     // Intercept the service worker's own network boundary. No fixture key,
     // task, or tab data reaches either provider or the developer's local relay.
-    globalThis.fixture = { outcome: 'distracted', inputs: [], reject: false };
+    globalThis.fixture = { outcome: 'distracted', inputs: [], inputTimes: [], reject: false };
     globalThis.fetch = async (resource, options) => {
       const url = String(resource);
       if (url.startsWith('http://127.0.0.1:')) return Response.json({}, { status: 503 });
@@ -533,6 +582,7 @@ try {
         ? input.input[0].content.find(part => part.type === 'input_json').data
         : JSON.parse(Array.isArray(input.input) ? input.input.find(part => part.type === 'text').text : input.input);
       fixture.inputs.push(evidence);
+      fixture.inputTimes.push(Date.now());
       if (fixture.reject) return Response.json({}, { status: 401 });
       const answer = { type: 'choice', choice: fixture.outcome };
       return Response.json({ answers: openai ? [{ name: 'focus', ...answer }] : { focus: answer } });
@@ -572,7 +622,17 @@ try {
     return s?.loaded && s.image.endsWith(`/${skin}-${pose}.png`) && s;
   }, `Expected a loaded ${skin} ${pose} sprite`, timeout);
 
-  assert.equal(await buddy(), null);
+  const idle = await hasPose('pip','idle');
+  assert.equal(idle.bubbleVisible,false);
+  assert.equal(idle.lock.open,false);
+  assert.equal((await cmd('STATE')).session,null);
+  const presence = popup.getByRole('switch', {name:'Always Show Buddy'});
+  assert.equal(await presence.isChecked(),true);
+  await presence.focus();
+  await presence.press('Space');
+  await until(async () => !(await buddy()), 'Turning off Always Show Buddy removes the idle companion');
+  await popup.reload();
+  await until(async () => !(await presence.isChecked()), 'Always Show Buddy persists across a fresh desk');
   await popup.bringToFront();
   await popup.evaluate(() => document.fonts.ready);
   const meadowBuddy = () => popup.locator('#pet').evaluate(el => {
@@ -733,7 +793,21 @@ try {
   const tucked = await until(async () => { const s = await buddy(); return s?.phase === 'tucked' && s; }, 'Expected a tucked buddy');
   assert.equal(tucked.label, 'Show Pip');
   assert.equal(tucked.tabText, '');
-  await tab.mouse.click(tucked.x, tucked.y);
+  assert.ok(tucked.hitWidth >= 44 && tucked.hitHeight >= 44,'The pocket has a 44px hit target');
+  await tab.mouse.move(tucked.x,tucked.y);
+  await tab.mouse.down();
+  await tab.mouse.move(tucked.x - 60,tucked.y - 30,{steps:4});
+  await tab.mouse.up();
+  const draggedPocket = await until(async () => {
+    const state = await buddy();
+    return state?.phase === 'tucked' && Math.abs(state.x - tucked.x + 60) < 2 && state;
+  }, 'Dragging should move the tucked pocket without revealing the buddy');
+  await tab.keyboard.press('ArrowLeft');
+  const nudgedPocket = await until(async () => {
+    const state = await buddy();
+    return state?.phase === 'tucked' && state.x < draggedPocket.x - 1 && state;
+  }, 'The focused tucked pocket should support keyboard placement');
+  await tab.mouse.click(nudgedPocket.x, nudgedPocket.y);
   await until(async () => (await buddy())?.phase === 'visible', 'The icon tab should show the buddy again');
   await tab.mouse.move(12,12);
   await tab.keyboard.press('Tab');
@@ -804,6 +878,11 @@ try {
   await popup.locator('#pause').click();
   await until(async () => !(await buddy()), 'Pause should remove the buddy');
   assert.equal((await worker.evaluate(() => chrome.alarms.getAll())).length, 0);
+  await presence.check();
+  const pausedBuddy = await hasPose('boba','idle');
+  assert.equal(pausedBuddy.bubbleVisible,false,'A paused buddy clears its last nudge');
+  assert.equal(pausedBuddy.lock.open,false);
+  assert.equal(pausedBuddy.angry,'false');
   await popup.locator('#pause').click();
   await hasPose('boba', 'angry');
   await tab.bringToFront();
@@ -827,7 +906,11 @@ try {
     'A site visit between live checks should count toward the recap');
   await worker.evaluate(() => { fixture.outcome = 'focused'; });
   await popup.locator('#end').click();
-  await until(async () => !(await buddy()), 'Ending removes the buddy');
+  const endedBuddy = await hasPose('boba','idle');
+  assert.equal(endedBuddy.bubbleVisible,false);
+  assert.equal(endedBuddy.lock.open,false);
+  await cmd('PREFERENCES',{alwaysShowBuddy:false});
+  await until(async () => !(await buddy()), 'Hiding the idle companion works after a session ends');
   const stopped = await cmd('STATE');
   assert.equal(stopped.history[0].task, task);
   assert.equal(stopped.history[0].distractions, 1);
@@ -914,6 +997,7 @@ try {
     console.log('A real one-minute countdown completed automatically at its deadline.');
   }
   await checkWhitelist({worker,popup,tab,cmd});
+  await checkSwitchedTab({browser,worker,tab,cmd});
   await checkLockFlow({browser,worker,popup,tab,devtools,cmd});
   await checkNewTabPanel({browser,worker,popup,cmd});
   // Reload the extension itself with two existing websites left open. Chrome

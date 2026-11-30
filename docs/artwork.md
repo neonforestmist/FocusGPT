@@ -1,4 +1,14 @@
-# FocusGPT artwork
+# FocusGPT assets
+
+## Asset licenses
+
+| Asset | License and source |
+| --- | --- |
+| Pixelify Sans and Bricolage Grotesque | Bundled under the SIL Open Font License. [Pixelify Sans license](../assets/fonts/pixelify-OFL.txt) · [Bricolage Grotesque license](../assets/fonts/bricolage-OFL.txt) |
+| Seven interface sounds by Kenney | CC0 1.0 Universal. [License](../assets/sounds/License.txt) · [Source and filenames](../assets/sounds/SOURCES.txt) |
+| Buddy sprites, backgrounds, and extension icons | Included under the [project license](../LICENSE). The artwork notes below describe how the pixel art was made. |
+
+## Artwork
 
 Built-in ImageGen created the three companions and their meadow. Each companion has three transparent 96 × 96 poses. The 288 × 96 sprite sheets place idle, angry, and diving poses in that order.
 
