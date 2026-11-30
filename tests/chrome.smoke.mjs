@@ -332,9 +332,10 @@ async function checkNewTabPanel({ browser, worker, popup, cmd }) {
   await until(() => worker.evaluate(async () => (await chrome.runtime.getContexts({contextTypes:['SIDE_PANEL']}))[0]),
     'Chrome should open its native side panel');
   const panelState = () => popup.evaluate(() => {
-    // The extension's native panel is its only view outside both tabs and browser-action popups.
+    // Ignore the offscreen audio document and any dashboards open in tabs or toolbar popups.
     const otherViews = new Set([...chrome.extension.getViews({type:'tab'}), ...chrome.extension.getViews({type:'popup'})]);
-    const panel = chrome.extension.getViews().find(view => !otherViews.has(view));
+    const panel = chrome.extension.getViews().find(view => !otherViews.has(view) &&
+      view.location.pathname === '/popup.html' && view.document.querySelector('#hero-buddy'));
     const image = panel?.document.querySelector('#hero-buddy');
     if (!image) return null;
     const control = panel.document.querySelector('#always-show-buddy');
@@ -346,7 +347,7 @@ async function checkNewTabPanel({ browser, worker, popup, cmd }) {
   });
   await until(async () => {const panel = await panelState();return panel?.running && panel.loaded;},
     'The side panel should display the active session and a loaded buddy beside New Tab');
-  assert.ok((await panelState()).switchFits, 'The presence capsule fits the native side panel');
+  await until(async () => (await panelState())?.switchFits, 'The presence capsule should fit once Chrome opens the native side panel');
   await cmd('PREFERENCES',{alwaysShowBuddy:true});
   await until(async () => (await panelState())?.presence, 'The panel reflects the active visibility preference');
   await cmd('PREFERENCES',{alwaysShowBuddy:false});
