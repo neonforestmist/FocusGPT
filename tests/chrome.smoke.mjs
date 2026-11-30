@@ -631,6 +631,7 @@ try {
   await presence.focus();
   await presence.press('Space');
   await until(async () => !(await buddy()), 'Turning off Always Show Buddy removes the idle companion');
+  assert.ok(await presence.evaluate(input => input === document.activeElement), 'The keyboard stays on the presence switch after toggling');
   await popup.reload();
   await until(async () => !(await presence.isChecked()), 'Always Show Buddy persists across a fresh desk');
   await popup.bringToFront();

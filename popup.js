@@ -427,12 +427,15 @@ $('allowed-enabled').addEventListener('change', async event => {
   await updateSites({ allowedSitesEnabled: event.currentTarget.checked });
 });
 for (const [id, key] of [['sound-enabled', 'soundEnabled'], ['always-show-buddy', 'alwaysShowBuddy']]) {
-  $(id).addEventListener('change', async event => {
-    const control = event.currentTarget;
-    control.disabled = true;
+  const control = $(id);
+  control.addEventListener('click', event => {
+    if (control.ariaDisabled === 'true') event.preventDefault();
+  });
+  control.addEventListener('change', async () => {
+    control.ariaDisabled = 'true';
     await act('PREFERENCES', { [key]: control.checked });
     paintPreferences();
-    control.disabled = false;
+    control.removeAttribute('aria-disabled');
   });
 }
 $('pause').addEventListener('click', () => act(state.session?.status === 'paused' ? 'RESUME' : 'PAUSE'));
