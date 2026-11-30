@@ -21,9 +21,3 @@ The starting question was whether a buddy could tell the difference between watc
 ## One decision that shaped the product
 
 Early check-ins could correctly label a tab and still say something unrelated to the work. Keeping the verdict and dialogue separate lets Pip welcome someone back from a detour or acknowledge several focused checks in a row. The classifier can use active minutes and recent verdicts to interpret an ambiguous page, but it needs evidence from the current page to call it off task. A user’s whitelist takes precedence. That matters for Discord, where the same domain can hold both the class discussion and the distraction.
-
-## What we tested
-
-In a live trial, Google classified an Aristotle reading and the report draft as on task. When the active tab switched to 2048, the buddy reacted and the game appeared as off task in the recap. [Watch the live trial](../README.md#live-google-decisions-trial).
-
-For repeatable interaction tests, we also used a separate Chrome profile with sample sites and simulated provider responses. That let us check false-positive bypass, muting, and whitelist behavior without recording anyone’s browsing or credentials. [Setup and whitelist](../README.md#setup-and-whitelist) · [Off-task alarm and page lock](../README.md#off-task-alarm-and-page-lock).
